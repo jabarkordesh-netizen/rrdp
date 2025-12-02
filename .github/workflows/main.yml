@@ -1,0 +1,53 @@
+name: Fast Tailscale RDP
+
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 9999
+
+    steps:
+    - name: 1. Setup Firewall & RDP
+      run: |
+        Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -value 0
+        Set-NetFirewallRule -DisplayGroup "Remote Desktop" -Enabled True -ErrorAction SilentlyContinue
+        
+    - name: 2. Install Tailscale (Fast Method)
+      run: |
+        Write-Host "Downloading Tailscale..."
+        Invoke-WebRequest -Uri https://pkgs.tailscale.com/stable/tailscale-setup-latest.exe -OutFile tailscale-setup.exe
+        Write-Host "Installing..."
+        Start-Process -FilePath "tailscale-setup.exe" -ArgumentList "/quiet /norestart" -Wait
+        Write-Host "Installation Complete."
+
+    - name: 3. Connect Tailscale
+      run: |
+        Start-Sleep -Seconds 10
+        & "C:\Program Files\Tailscale\tailscale.exe" up --authkey "${{ secrets.TS_KEY }}" --hostname "GitHub-RDP" --accept-routes
+        
+    - name: 4. Set Password & Show Info
+      run: |
+        $password = "Kurd123456!"
+        $user = "RDPUser"
+        net user $user $password /add
+        net localgroup administrators $user /add
+        
+        # Get IP
+        $ip = & "C:\Program Files\Tailscale\tailscale.exe" ip -4
+        
+        # Print Info to Logs
+        Write-Host " "
+        Write-Host "=============================================" -ForegroundColor Green
+        Write-Host "       تەواو بوو! فەرموو ئەمەش زانیارییەکان      " -ForegroundColor Green
+        Write-Host "=============================================" -ForegroundColor Green
+        Write-Host "IP Address: $ip" -ForegroundColor Yellow
+        Write-Host "Username:   $user" -ForegroundColor Yellow
+        Write-Host "Password:   $password" -ForegroundColor Yellow
+        Write-Host "=============================================" -ForegroundColor Green
+        Write-Host " "
+
+    - name: 5. Keep Alive
+      run: |
+        Write-Host "Server is running... Do not close this tab."
+        while ($true) { Start-Sleep -Seconds 60 }
